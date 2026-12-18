@@ -1,22 +1,7 @@
 {
-  "ghee+masala+poori1+poori3+roast+vshake": [
-    582.51,
-    "GETOFF180ON449"
-  ],
-  "masala+poori1+roast": [
-    199.45,
-    "GETOFF140ON299"
-  ],
-  "ghee+poori3+vshake": [
-    269.76,
-    "ENJOY180ON399"
-  ],
-  "poori3+vshake": [
-    158.45,
-    "ENJOY130ON249"
-  ],
-  "ghee": [
-    106.96,
-    "GETOFF80ON149"
-  ]
+  "ghee+masala+poori1+poori3+roast+vshake": [560, "SAMPLE-A"],
+  "masala+poori1+roast": [200, "SAMPLE-B"],
+  "ghee+poori3+vshake": [270, "SAMPLE-C"],
+  "poori3+vshake": [160, "SAMPLE-D"],
+  "ghee": [100, "SAMPLE-E"]
 }

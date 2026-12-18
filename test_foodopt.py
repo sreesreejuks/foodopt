@@ -12,7 +12,7 @@ class LiveTests(unittest.TestCase):
         self.session = f.plan(self.s, self.menu)
         self.response = dict(run=self.s['run'], quotes=[])
         for group in self.session['carts']:
-            amount = {'kshake+masala': 177.78, 'masala': 87.65, 'kshake': 104.40}
+            amount = {'kshake+masala': 180.00, 'masala': 90.00, 'kshake': 110.00}
             key = '+'.join(group)
             self.response['quotes'].append(dict(success=True, cart=dict(
                 cart_id=key, promo_code=key, final_amount=amount[key],
@@ -22,8 +22,8 @@ class LiveTests(unittest.TestCase):
     def test_current_total_and_small_saving(self):
         result = f.compare(self.session, self.response)
         self.assertEqual(result['savings_paise'], 0)
-        self.assertEqual(result['best_by_count'][1]['total_paise'], 17778)
-        self.response['quotes'][0]['cart']['final_amount'] = 192.06
+        self.assertEqual(result['best_by_count'][1]['total_paise'], 18000)
+        self.response['quotes'][0]['cart']['final_amount'] = 200.01
         self.assertEqual(f.compare(self.session, self.response)['savings_paise'], 1)
         for q in self.response['quotes']:
             q['cart']['promo_code'] = 'SAME'

@@ -65,7 +65,7 @@ def main():
     a = cli.parse_args()
     if a.demo:
         if a.items or a.price or a.quotes:
-            cli.error('Demo uses fixed historical inputs')
+            cli.error('Demo uses fixed example inputs')
         a.items = DEMO_ITEMS
         a.quotes = Path(__file__).with_name('demo.json')
     a.items = [canonical(k) for k in a.items]
@@ -92,7 +92,7 @@ def main():
         data = json.loads(a.quotes.read_text(encoding='utf-8-sig'))
         data = normalize_quotes(data)
         best = compare(plans,data,a.reuse)
-        print('Historical demo' if a.demo else 'Provided quotes only')
+        print('Synthetic demo' if a.demo else 'Provided quotes only')
         for n,(cost,keys) in sorted(best.items()):
             print(n,f'{cost/100:.2f}', ' / '.join(f'{k} {data[k]}' for k in keys))
         if best:

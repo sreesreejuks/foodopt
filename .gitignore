@@ -2,3 +2,25 @@ __pycache__/
 *.local.json
 
 history.local.sqlite3*
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.key
+*.p12
+*.log
+*.har
+.mcp-auth/
+.copilot/
+.mcp.json
+mcp-config.json
+.vscode/mcp.json
+credentials*.json
+*token*.json
+.npmrc
+.DS_Store
