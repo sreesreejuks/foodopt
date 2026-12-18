@@ -1,9 +1,10 @@
+import settings
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 import history as h
-import foodopt as f
+import planner as f
 import test_foodopt
 
 
@@ -24,7 +25,7 @@ class HistoryTests(unittest.TestCase):
     def test_delta_aliases_replay_and_quantities(self):
         h.save(self.items,'a',self.data([14000,16000]))
         h.save(self.items,paid='310.00')
-        items = f.start(['shake','poori3','masala','masala'],3)['items']
+        items = settings.load(path=settings.EXAMPLE).items(['shake','poori3','masala','masala'])
         for _ in range(2):
             report = h.save(items,'b',self.data([14100,16200]))
             self.assertEqual(report['last_quote']['change_paise'],300)

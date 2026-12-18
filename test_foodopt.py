@@ -1,16 +1,19 @@
+import settings
+from decimal import InvalidOperation
 import unittest
 from collections import Counter
-import foodopt as f
+import planner as f
 
 
 class LiveTests(unittest.TestCase):
     def setUp(self):
-        self.s = f.start(['masala', 'kshake'], 3)
-        self.menu = dict(run=self.s['run'], items={
+        self.profile = settings.load(path=settings.EXAMPLE)
+        self.s = f.start(['masala', 'kshake'], 3, profile=self.profile)
+        self.menu = dict(run=self.s['run'], restaurant_id=self.profile.restaurant['id'], items={
             k: dict(item_id=k, price=p, in_stock=True)
             for k, p in [('masala', 115), ('kshake', 150)]})
         self.session = f.plan(self.s, self.menu)
-        self.response = dict(run=self.s['run'], quotes=[])
+        self.response = dict(run=self.s['run'], restaurant_id=self.profile.restaurant['id'], quotes=[])
         for group in self.session['carts']:
             amount = {'kshake+masala': 180.00, 'masala': 90.00, 'kshake': 110.00}
             key = '+'.join(group)
@@ -32,7 +35,7 @@ class LiveTests(unittest.TestCase):
     def test_menu_required(self):
         for value in (0, None):
             self.menu['items']['masala']['price'] = value
-            with self.assertRaises((ValueError, f.InvalidOperation)):
+            with self.assertRaises((ValueError, InvalidOperation)):
                 f.plan(self.s, self.menu)
         self.menu['items']['masala'].update(price=100, in_stock=False)
         with self.assertRaises(ValueError):
@@ -52,9 +55,9 @@ class LiveTests(unittest.TestCase):
             f.compare(self.session, self.response)
 
     def test_shortlist_responds_to_prices(self):
-        plans = f.splits(f.KEYS[:6], 3)
-        prices = dict.fromkeys(f.KEYS, 100)
-        a = f.shortlist(plans, prices)
+        plans = f.splits(list(self.profile.menu)[:6], 3)
+        prices = dict.fromkeys(self.profile.menu, 100)
+        a = f.shortlist(plans, prices, self.profile.preferences["max_test_carts"])
         self.assertLessEqual(len(a), 6)
         prices['poori1'] = 800
-        self.assertNotEqual(a, f.shortlist(plans, prices))
+        self.assertNotEqual(a, f.shortlist(plans, prices, self.profile.preferences["max_test_carts"]))

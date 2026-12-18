@@ -1,0 +1,11 @@
+{
+  "profile": "breakfast",
+  "restaurant_id": 19415353,
+  "prices": {"poori1":39,"poori3":115,"masala":115,"ghee":155,"roast":145,"plain":110,"vshake":135,"kshake":150},
+  "tiers": [[99,60],[149,80],[199,120],[249,130],[299,140],[399,180]],
+  "fee": 27.50,
+  "tax_base": 0.78,
+  "tax_rate": 0.04066,
+  "delivery_preference": 15,
+  "demo_items": ["poori1","masala","roast","vshake","ghee","poori3"]
+}

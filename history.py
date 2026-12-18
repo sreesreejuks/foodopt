@@ -1,6 +1,7 @@
-"""Local history for the single restaurant configured in FoodOpt."""
+"""Local history scoped by restaurant and exact quantities."""
 from datetime import datetime, timezone, timedelta
 import json
+import settings
 from pathlib import Path
 import sqlite3
 from contextlib import closing
@@ -47,8 +48,11 @@ def snapshot(session, response, result):
                 total=sum(baskets[k]['final'] for k in split))
 
 
-def save(items, run=None, data=None, paid=None):
+def save(items, run=None, data=None, paid=None, *, restaurant_id=None):
     basket = '+'.join(sorted(items))
+    # Unprefixed records predate profiles and belong to the original example restaurant.
+    original = settings.read_json(settings.ROOT / 'history.schema.json')['legacy_restaurant_id']
+    storage_key = basket if restaurant_id in (None, original) else f'{restaurant_id}:{basket}'
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute('''CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY, run TEXT UNIQUE, basket TEXT,
@@ -60,7 +64,7 @@ def save(items, run=None, data=None, paid=None):
             total = money(paid) if paid is not None else data['total']
             db.execute('''INSERT INTO events(run,basket,kind,recorded,total,details)
                 VALUES(?,?,?,?,?,?) ON CONFLICT(run) DO NOTHING''',
-                (run, basket, kind, datetime.now(IST).isoformat(timespec='seconds'),
+                (run, storage_key, kind, datetime.now(IST).isoformat(timespec='seconds'),
                  total, json.dumps(data)))
             current, saved = db.execute('SELECT id,details FROM events WHERE run=?',(run,)).fetchone()
             if json.loads(saved) != data:
@@ -69,7 +73,7 @@ def save(items, run=None, data=None, paid=None):
         for kind in ('quote', 'paid'):
             row = db.execute('''SELECT recorded,total,details FROM events
                 WHERE basket=? AND kind=? AND (? IS NULL OR id<?)
-                ORDER BY id DESC LIMIT 1''',(basket,kind,current,current)).fetchone()
+                ORDER BY id DESC LIMIT 1''',(storage_key,kind,current,current)).fetchone()
             if not row:
                 continue
             date, old, details = row

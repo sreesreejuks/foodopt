@@ -1,12 +1,13 @@
 """Exercise the live comparison logic with invented responses, entirely in memory."""
 from collections import Counter
 
-import foodopt
+import settings
+import planner as foodopt
 
 
 def example():
-    session = foodopt.start(['masala', 'kshake'], limit=2)
-    menu = {'run': session['run'], 'items': {
+    session = foodopt.start(['masala', 'kshake'], limit=2, profile=settings.load(path=settings.EXAMPLE))
+    menu = {'restaurant_id': session['restaurant']['id'], 'run': session['run'], 'items': {
         'masala': dict(item_id='A', price=120, in_stock=True),
         'kshake': dict(item_id='B', price=160, in_stock=True),
     }}
@@ -20,7 +21,7 @@ def example():
                            promo_code='SAMPLE-' + label, final_amount=amounts[label],
                            items=[dict(item_id=k, quantity=q, in_stock=True)
                                   for k, q in Counter(ids).items()]))
-    return foodopt.compare(plan, dict(run=session['run'], quotes=quotes))
+    return foodopt.compare(plan, dict(restaurant_id=session['restaurant']['id'], run=session['run'], quotes=quotes))
 
 
 if __name__ == '__main__':
