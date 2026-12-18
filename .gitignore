@@ -1,2 +1,4 @@
 __pycache__/
 *.local.json
+
+history.local.sqlite3*
