@@ -4,8 +4,8 @@ from decimal import Decimal
 from pathlib import Path
 import json
 
-MENU = dict(tea=30, soup=80, salad=90, juice=60, rice=120, wrap=100, fruit=50)
-TIERS = [(100,30),(150,45),(200,60),(250,80),(300,95)]
+MENU = dict(single=39, masala=115, roast=145, shake=135, ghee=155, poori3=115, plain=110)
+TIERS = [(99,60),(149,80),(199,120),(249,130),(299,140),(399,180)]
 
 def money(value):
     p = Decimal(str(value))*100
@@ -35,7 +35,7 @@ def estimate(plan, prices, reuse=False):
     for subtotal in sorted(sum(prices[x] for x in group) for group in plan):
         off = max((d for m,d in TIERS if subtotal >= 100*m and (reuse or d not in used)), default=0)
         used.add(off)
-        cost += subtotal - off*100 + 1500 + round(subtotal*0.05)
+        cost += subtotal - off*100 + 2750 + round(78 + subtotal*0.04066)
     return cost
 
 def compare(plans, quotes, reuse=False):
@@ -67,7 +67,7 @@ def main():
     a = cli.parse_args()
     if a.demo:
         if a.items or a.price or a.quotes:
-            cli.error('Demo uses fixed example inputs')
+            cli.error('Demo uses fixed historical inputs')
         a.items = list(MENU)[:6]
         a.quotes = Path(__file__).with_name('demo.json')
     if not 1 <= len(a.items) <= 8 or set(a.items)-MENU.keys():
@@ -86,7 +86,7 @@ def main():
     if a.quotes:
         data = json.loads(a.quotes.read_text(encoding='utf-8-sig'))
         best = compare(plans,data,a.reuse)
-        print('Synthetic demo' if a.demo else 'Provided quotes only')
+        print('Historical demo' if a.demo else 'Provided quotes only')
         for n,(cost,keys) in sorted(best.items()):
             print(n,f'{cost/100:.2f}', ' / '.join(f'{k} {data[k]}' for k in keys))
         if best:
