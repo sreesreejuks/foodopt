@@ -59,7 +59,7 @@ at my selected location and report today's Masala Dosa price and stock.
 Do not display my address, create a cart or place an order.
 ```
 
-The included prompt targets this restaurant. If it is outside your delivery area, stop. For an authorised test elsewhere use a separate working copy, adapt the restaurant and dish mappings in the prompt and README, and keep location details local. Python accepts only the documented keys.
+This example uses the breakfast profile. If the restaurant is unavailable, [configure another profile](profiles.md) and confirm the exact restaurant ID and menu names before testing.
 
 ## 4. Test the comparison
 

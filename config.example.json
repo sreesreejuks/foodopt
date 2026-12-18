@@ -1,0 +1,26 @@
+{
+  "default_profile": "breakfast",
+  "preferences": {
+    "max_orders": 3,
+    "max_test_carts": 6,
+    "max_units": 8,
+    "session_seconds": 600,
+    "payment_method": "upi"
+  },
+  "profiles": {
+    "breakfast": {
+      "restaurant": {"id": 19415353, "name": "Aariyaas Grand", "city": "Kottayam"},
+      "menu": {
+        "poori1": "Single Poori with Aloo Masala",
+        "poori3": "Poori (3 Nos) with Aloo Masala",
+        "masala": "Masala Dosa",
+        "ghee": "Ghee Masala Dosa",
+        "roast": "Special Ghee Roast Dosa",
+        "plain": "Plain Dosa",
+        "vshake": "Vanilla Shake",
+        "kshake": "Tender Coconut Shake"
+      },
+      "aliases": {"single": "poori1", "shake": "vshake"}
+    }
+  }
+}
