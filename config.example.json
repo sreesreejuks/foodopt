@@ -1,5 +1,5 @@
 {
-  "default_profile": "breakfast",
+  "default_profile": "dinner",
   "preferences": {
     "max_orders": 3,
     "max_test_carts": 6,
@@ -8,7 +8,7 @@
     "payment_method": "upi"
   },
   "profiles": {
-    "breakfast": {
+    "dinner": {
       "restaurant": {"id": 19415353, "name": "Aariyaas Grand", "city": "Kottayam"},
       "menu": {
         "poori1": "Single Poori with Aloo Masala",

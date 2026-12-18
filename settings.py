@@ -88,11 +88,25 @@ def resolve(config, name=None):
     return Profile(name, restaurant, menu, aliases, prefs)
 
 
+def profile_name(name, restaurant_id):
+    for rule in read_json(ROOT / 'profile-renames.json'):
+        if rule['from'] == name and rule['restaurant_id'] == restaurant_id:
+            return rule['to']
+    return name
+
+
 def configuration(path=None):
     source = path or (LOCAL if LOCAL.exists() else EXAMPLE)
     config = read_json(source)
     if not config['profiles']:
         raise ValueError('At least one restaurant profile is required')
+    profiles = config['profiles']
+    for old in list(profiles):
+        new = profile_name(old, profiles[old]['restaurant']['id'])
+        if new not in profiles:
+            profiles[new] = profiles.pop(old)
+            if config['default_profile'] == old:
+                config['default_profile'] = new
     for name in config['profiles']:
         resolve(config, name)
     return config

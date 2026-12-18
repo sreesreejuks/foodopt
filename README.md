@@ -38,12 +38,12 @@ See the [data flow and CLI contract](docs/architecture.md) for the full protocol
 
 ## Choose a restaurant
 
-The [example configuration](config.example.json) keeps the original breakfast menu working. No Python or prompt edits are needed to change it. Create your Git-ignored local copy once.
+The [example configuration](config.example.json) defaults to dinner at Aariyaas Grand. No Python or prompt edits are needed to change it. Create your Git-ignored local copy once.
 
 ```shell
 python foodopt.py --init-config
 python foodopt.py --profiles
-python foodopt.py --show-profile --profile breakfast
+python foodopt.py --show-profile --profile dinner
 ```
 
 Use the [profile guide](docs/profiles.md) to add another restaurant, change menu shortcuts or adjust limits. Live prices always come from the provider.
@@ -55,7 +55,7 @@ Use the [profile guide](docs/profiles.md) to add another restaurant, change menu
 The [VS Code setup guide](docs/mcp-setup.md) covers Copilot, OAuth, the optional Node.js bridge, a read-only test and troubleshooting. The [prompt](.github/prompts/zomato-optimizer.prompt.md) uses the selected profile, defaulting to the Aariyaas Grand example in Kottayam. After authorised setup, use Copilot Agent chat from this folder.
 
 ```text
-/zomato-optimizer breakfast masala kshake
+/zomato-optimizer dinner masala kshake
 /zomato-optimizer 2 masala, 1 poori3, 1 vshake
 ```
 
