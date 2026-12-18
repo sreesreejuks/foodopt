@@ -28,7 +28,12 @@ class TestFood(unittest.TestCase):
         def run(*args):
             return subprocess.run([sys.executable, 'foodopt.py', *args],
                                   capture_output=True, text=True)
-        self.assertEqual(run('kshake').returncode, 2)
+        self.assertEqual(f.MENU['kshake'], 150)
+        default = run('kshake')
+        self.assertEqual(default.returncode, 0)
+        self.assertEqual(default.stdout, run('kshake','--price','kshake=150').stdout)
+        self.assertNotEqual(default.stdout, run('kshake','--price','kshake=160').stdout)
+        self.assertEqual(run('kshake','--price','kshake=0').returncode, 2)
         result = run('kshake','vshake','--price','kshake=150')
         self.assertEqual(result.returncode, 0)
         self.assertIn('kshake+vshake', result.stdout)

@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 
 MENU = dict(poori1=39, poori3=115, masala=115, ghee=155, roast=145,
-            plain=110, vshake=135, kshake=None)
+            plain=110, vshake=135, kshake=150)
 ALIASES = {'single': 'poori1', 'shake': 'vshake'}
 DEMO_ITEMS = ['poori1', 'masala', 'roast', 'vshake', 'ghee', 'poori3']
 
