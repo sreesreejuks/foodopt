@@ -1,0 +1,97 @@
+"""Offline basket comparison. Money is stored as integer paise."""
+import argparse
+from decimal import Decimal
+from pathlib import Path
+import json
+
+MENU = dict(tea=30, soup=80, salad=90, juice=60, rice=120, wrap=100, fruit=50)
+TIERS = [(100,30),(150,45),(200,60),(250,80),(300,95)]
+
+def money(value):
+    p = Decimal(str(value))*100
+    if not p.is_finite() or p < 0 or int(p) != p:
+        raise ValueError("Use nonnegative amounts with at most two decimals")
+    return int(p)
+
+def splits(items, limit):
+    plans = {()}
+    for item in sorted(items):
+        nxt = set()
+        for plan in plans:
+            for i in range(min(limit,len(plan)+1)):
+                groups = list(plan)
+                if i == len(plan):
+                    groups.append((item,))
+                else:
+                    groups[i] += (item,)
+                nxt.add(tuple(sorted(groups)))
+        plans = nxt
+    return plans
+
+def estimate(plan, prices, reuse=False):
+    used = set()
+    cost = 0
+    # Nested thresholds allow smallest eligible cart to choose first.
+    for subtotal in sorted(sum(prices[x] for x in group) for group in plan):
+        off = max((d for m,d in TIERS if subtotal >= 100*m and (reuse or d not in used)), default=0)
+        used.add(off)
+        cost += subtotal - off*100 + 1500 + round(subtotal*0.05)
+    return cost
+
+def compare(plans, quotes, reuse=False):
+    best = {}
+    for plan in sorted(plans):
+        keys = ['+'.join(group) for group in plan]
+        if not all(k in quotes for k in keys):
+            continue
+        codes = [quotes[k][1] for k in keys if quotes[k][1]]
+        if not reuse and len(set(codes)) != len(codes):
+            continue
+        total = sum(money(quotes[k][0]) for k in keys)
+        n = len(keys)
+        best[n] = min(best.get(n,(total,keys)),(total,keys))
+    return best
+
+def pick(best, gap):
+    return min(best,key=lambda n:(best[n][0]+gap*(n-1),n))
+
+def main():
+    cli = argparse.ArgumentParser()
+    cli.add_argument('items',nargs='*',choices=None)
+    cli.add_argument('--limit',type=int,choices=range(1,9),default=3)
+    cli.add_argument('--gap',default='15')
+    cli.add_argument('--reuse',action='store_true')
+    cli.add_argument('--price',action='append',default=[])
+    cli.add_argument('--quotes',type=Path)
+    cli.add_argument('--demo',action='store_true')
+    a = cli.parse_args()
+    if a.demo:
+        if a.items or a.price or a.quotes:
+            cli.error('Demo uses fixed example inputs')
+        a.items = list(MENU)[:6]
+        a.quotes = Path(__file__).with_name('demo.json')
+    if not 1 <= len(a.items) <= 8 or set(a.items)-MENU.keys():
+        cli.error('Supply 1 to 8 units, repeating keys as needed: '+', '.join(MENU))
+    prices = {k:money(v) for k,v in MENU.items()}
+    for arg in a.price:
+        key, value = arg.split('=')
+        if key not in MENU:
+            cli.error('Unknown price key')
+        prices[key] = money(value)
+    plans = splits(a.items,a.limit)
+    print('Distinct splits:',len(plans),'| estimates in INR')
+    for n in range(1,min(len(a.items),a.limit)+1):
+        cost,plan = min((estimate(p,prices,a.reuse),p) for p in plans if len(p)==n)
+        print(n, f'{cost/100:.2f}', ' / '.join('+'.join(g) for g in plan))
+    if a.quotes:
+        data = json.loads(a.quotes.read_text(encoding='utf-8-sig'))
+        best = compare(plans,data,a.reuse)
+        print('Synthetic demo' if a.demo else 'Provided quotes only')
+        for n,(cost,keys) in sorted(best.items()):
+            print(n,f'{cost/100:.2f}', ' / '.join(f'{k} {data[k]}' for k in keys))
+        if best:
+            print('Cheapest order count:',pick(best,0),'| Recommended:',pick(best,money(a.gap)))
+        else:
+            print('No fully quoted arrangement.')
+if __name__ == '__main__':
+    main()
