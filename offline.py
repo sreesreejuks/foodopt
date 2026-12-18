@@ -64,7 +64,10 @@ def main():
     try:
         rules = settings.read_json(EXAMPLE if a.demo or not LOCAL.exists() else LOCAL)
         profile = settings.load(a.profile, path=settings.EXAMPLE if a.demo else None)
-        if (profile.name != rules['profile'] or profile.restaurant['id'] != rules['restaurant_id']):
+        target = rules['profile']
+        if target not in settings.configuration(path=settings.EXAMPLE if a.demo else None)['profiles']:
+            target = settings.profile_name(target, rules['restaurant_id'])
+        if profile.name != target or profile.restaurant['id'] != rules['restaurant_id']:
             raise ValueError('Provide matching offline.local.json rules for this profile')
         if a.demo:
             if a.items or a.price or a.quotes or a.profile:

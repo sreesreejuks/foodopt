@@ -35,7 +35,7 @@ class TestFood(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
-        for name in ('settings.py','baskets.py','offline.py','config.example.json','offline.example.json'):
+        for name in ('settings.py','profile-renames.json','baskets.py','offline.py','config.example.json','offline.example.json'):
             copyfile(settings.ROOT / name, root / name)
 
         def run(*args):

@@ -87,3 +87,17 @@ class ProfileTests(unittest.TestCase):
             with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit):
                 foodopt.main()
         self.assertIn('Configuration changed', errors.getvalue())
+
+    def test_dinner_upgrade(self):
+        self.assertEqual(settings.load().name, 'dinner')
+        profiles = self.cfg['profiles']
+        profiles['breakfast'] = profiles.pop('dinner')
+        self.cfg['default_profile'] = 'breakfast'
+        original = json.dumps(self.cfg)
+        settings.LOCAL.write_text(original)
+        self.assertEqual(settings.load().name, 'dinner')
+        self.assertEqual(settings.LOCAL.read_text(), original)
+        profiles['dinner'] = profiles['lunch']
+        settings.LOCAL.write_text(json.dumps(self.cfg))
+        self.assertEqual(settings.load().name, 'breakfast')
+        self.assertEqual(settings.load('dinner').restaurant['id'], 42)

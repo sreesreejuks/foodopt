@@ -59,7 +59,7 @@ at my selected location and report today's Masala Dosa price and stock.
 Do not display my address, create a cart or place an order.
 ```
 
-This example uses the breakfast profile. If the restaurant is unavailable, [configure another profile](profiles.md) and confirm the exact restaurant ID and menu names before testing.
+This example uses the dinner profile. If the restaurant is unavailable, [configure another profile](profiles.md) and confirm the exact restaurant ID and menu names before testing.
 
 ## 4. Test the comparison
 
