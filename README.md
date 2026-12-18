@@ -43,3 +43,23 @@ python offline.py masala kshake
 python offline.py --demo --limit 6
 python -m unittest -v
 ```
+
+## Same meal last time
+
+A successful live comparison automatically records basket amounts, per-unit menu prices, coupon codes, available charges and the winning split in history.local.sqlite3 beside the script. Cart IDs, addresses and payment credentials are excluded. The database is local, unencrypted and Git-ignored. Keep it when switching folders if you want continuity. Do not share it. History starts with your first successful run after this update.
+
+The comparison matches the exact multiset of menu keys for this one restaurant. Two masala dosas differ from one. Entry order, aliases and delivery grouping do not affect matching. Amounts are recorded in paise and timestamps show recording time in IST. The comparison uses the previous best quote and the most recently logged actual payment separately. Prices never feed back into live selection. A different payment method, address or shortlist can affect results.
+
+Read the latest entries from the terminal without calling Zomato.
+
+```powershell
+python foodopt.py masala kshake --history
+```
+
+Only after paying, log the actual combined amount for the complete meal, including every delivery. Replace the example amount with your receipt total. Each invocation records a new payment. This command only writes to your local database.
+
+```powershell
+python foodopt.py masala kshake --paid 180.00
+```
+
+For fee comparisons preserve item_total, promo_discount_amount and charge_breakdown when available in each cart. The app subtracts base fee discounts and uses only top-level taxes. Missing amounts stay unknown. The authoritative payable remains final_amount.

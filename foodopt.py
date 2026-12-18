@@ -1,5 +1,7 @@
 """FoodOpt live session planner. Copilot supplies Zomato responses."""
 import argparse
+import history
+import sqlite3
 import json
 import secrets
 import time
@@ -61,7 +63,7 @@ def plan(session, menu):
     require(len(set(ids.values())) == len(ids), 'Ambiguous item mapping')
     plans = splits(session['items'], session['limit'])
     groups = shortlist(plans, prices)
-    return dict(session, ids=ids, carts=[list(g) for g in groups], split_count=len(plans))
+    return dict(session, prices=prices, ids=ids, carts=[list(g) for g in groups], split_count=len(plans))
 
 
 def compare(session, response):
@@ -118,22 +120,32 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--menu', action='store_true')
     mode.add_argument('--quotes', action='store_true')
+    mode.add_argument('--history', action='store_true', help='Last quote and payment for these items')
+    mode.add_argument('--paid', metavar='INR', help='Record a confirmed total for exactly these items')
     args = parser.parse_args()
     try:
+        if args.history or args.paid is not None:
+            items = start(args.items, args.limit)['items']
+            print(history.summary(history.save(items, paid=args.paid)))
+            return
         if args.menu or args.quotes:
             require(not args.items, 'Specify items only when starting')
             session = json.loads(read(SESSION))
             if args.menu:
                 result = plan(session, json.loads(read('menu.local.json')))
             else:
-                result = compare(session, json.loads(read('quotes.local.json')))
+                response = json.loads(read('quotes.local.json'))
+                result = compare(session, response)
+                data = history.snapshot(session, response, result)
+                result['components_paise'] = data['totals']
+                result['history'] = history.save(session['items'], run=session['run'], data=data)
         else:
             result = start(args.items, args.limit)
             print('Awaiting live menu via /zomato-optimizer. No prices calculated.')
         if not args.quotes:
             SESSION.write_text(json.dumps(result), encoding='utf-8')
         print(json.dumps(result, indent=2))
-    except (KeyError, TypeError, AttributeError, InvalidOperation, ValueError, OSError) as exc:
+    except (KeyError, TypeError, AttributeError, InvalidOperation, ValueError, OSError, sqlite3.Error) as exc:
         parser.error(f'Live validation stopped: {exc}')
 
 
