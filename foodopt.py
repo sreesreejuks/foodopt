@@ -1,124 +1,141 @@
-"""Offline basket comparison. Money is stored as integer paise."""
+"""FoodOpt live session planner. Copilot supplies Zomato responses."""
 import argparse
-from decimal import Decimal
-from pathlib import Path
 import json
+import secrets
+import time
+from collections import Counter
+from decimal import InvalidOperation
+from pathlib import Path
 
-MENU = dict(poori1=39, poori3=115, masala=115, ghee=155, roast=145,
-            plain=110, vshake=135, kshake=150)
+from baskets import money, splits
+
+KEYS = 'poori1 poori3 masala ghee roast plain vshake kshake'.split()
 ALIASES = {'single': 'poori1', 'shake': 'vshake'}
-DEMO_ITEMS = ['poori1', 'masala', 'roast', 'vshake', 'ghee', 'poori3']
+SESSION = Path('session.local.json')
+TTL = 600
 
 
-def canonical(key):
-    return ALIASES.get(key, key)
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
 
 
-def normalize_quotes(data):
-    result = {}
-    for basket, quote in data.items():
-        key = '+'.join(sorted(canonical(k) for k in basket.split('+')))
-        if key in result and result[key] != quote:
-            raise ValueError(f'Conflicting quotes for {key}')
-        result[key] = quote
-    return result
+def start(items, limit):
+    items = [ALIASES.get(k, k) for k in items]
+    require(1 <= len(items) <= 8 and set(items) <= set(KEYS), 'Use 1-8 menu units')
+    return dict(run=secrets.token_hex(8), started=time.time(), items=items, limit=limit)
 
 
-TIERS = [(99,60),(149,80),(199,120),(249,130),(299,140),(399,180)]
+def check(session, response):
+    require(0 <= time.time() - session['started'] <= TTL, 'Expired session. Start again.')
+    require(response['run'] == session['run'], 'Wrong session. Fetch fresh data.')
 
-def money(value):
-    p = Decimal(str(value))*100
-    if not p.is_finite() or p < 0 or int(p) != p:
-        raise ValueError("Use nonnegative amounts with at most two decimals")
-    return int(p)
 
-def splits(items, limit):
-    plans = {()}
-    for item in sorted(items):
-        nxt = set()
-        for plan in plans:
-            for i in range(min(limit,len(plan)+1)):
-                groups = list(plan)
-                if i == len(plan):
-                    groups.append((item,))
-                else:
-                    groups[i] += (item,)
-                nxt.add(tuple(sorted(groups)))
-        plans = nxt
-    return plans
+def shortlist(plans, prices, budget=6):
+    """Cover delivery counts first. Prefer balanced baskets, then fill spare capacity."""
+    def score(plan):
+        totals = [sum(prices[k] for k in group) for group in plan]
+        return max(totals) - min(totals), plan
 
-def estimate(plan, prices, reuse=False):
-    used = set()
-    cost = 0
-    # Nested thresholds allow smallest eligible cart to choose first.
-    for subtotal in sorted(sum(prices[x] for x in group) for group in plan):
-        off = max((d for m,d in TIERS if subtotal >= 100*m and (reuse or d not in used)), default=0)
-        used.add(off)
-        cost += subtotal - off*100 + 2750 + round(78 + subtotal*0.04066)
-    return cost
+    ranked = sorted(plans, key=score)
+    first = [next(p for p in ranked if len(p) == n)
+             for n in sorted({len(p) for p in plans})]
+    selected = []
+    for plan in first + ranked:
+        missing = [g for g in dict.fromkeys(plan) if g not in selected]
+        if len(selected) + len(missing) <= budget:
+            selected.extend(missing)
+    return selected
 
-def compare(plans, quotes, reuse=False):
+
+def plan(session, menu):
+    check(session, menu)
+    prices, ids = {}, {}
+    for key in sorted(set(session['items'])):
+        row = menu['items'][key]
+        require(row['in_stock'] is True, f'Unavailable: {key}')
+        require(isinstance(row['item_id'], str) and row['item_id'].strip(), 'Missing item ID')
+        ids[key] = row['item_id']
+        prices[key] = money(row['price'])
+        require(prices[key] > 0, f'Check price for {key}')
+    require(len(set(ids.values())) == len(ids), 'Ambiguous item mapping')
+    plans = splits(session['items'], session['limit'])
+    groups = shortlist(plans, prices)
+    return dict(session, ids=ids, carts=[list(g) for g in groups], split_count=len(plans))
+
+
+def compare(session, response):
+    check(session, response)
+    lookup = {}
+    for group in session['carts']:
+        signature = tuple(sorted(Counter(session['ids'][k] for k in group).items()))
+        lookup[signature] = tuple(group)
+    quotes = {}
+    seen = set()
+    for row in response['quotes']:
+        require(row['success'] is True, 'Quote failed')
+        cart = row.get('cart', row)
+        require(cart['cart_id'] and cart['cart_id'] not in seen, 'Duplicate or missing cart ID')
+        seen.add(cart['cart_id'])
+        counts = Counter()
+        for item in cart['items']:
+            require(item['in_stock'] is True and type(item['quantity']) is int
+                    and item['quantity'] > 0, 'Invalid quantity or stock')
+            counts[item['item_id']] += item['quantity']
+        key = lookup.get(tuple(sorted(counts.items())))
+        require(key and key not in quotes, 'Unexpected or duplicate basket')
+        code = cart['promo_code']
+        require(code is None or isinstance(code, str), 'Invalid coupon')
+        quotes[key] = money(cart['final_amount']), (code or '').strip().upper()
+    require(len(quotes) == len(lookup), 'Incomplete shortlist. No recommendation.')
+    plans = splits(session['items'], session['limit'])
     best = {}
-    for plan in sorted(plans):
-        keys = ['+'.join(group) for group in plan]
-        if not all(k in quotes for k in keys):
+    for groups in sorted(plans):
+        if any(g not in quotes for g in groups):
             continue
-        codes = [quotes[k][1] for k in keys if quotes[k][1]]
-        if not reuse and len(set(codes)) != len(codes):
+        codes = [quotes[g][1] for g in groups if quotes[g][1]]
+        if len(codes) != len(set(codes)):
             continue
-        total = sum(money(quotes[k][0]) for k in keys)
-        n = len(keys)
-        best[n] = min(best.get(n,(total,keys)),(total,keys))
-    return best
+        amount = sum(quotes[g][0] for g in groups)
+        n = len(groups)
+        if n not in best or amount < best[n]['total_paise']:
+            best[n] = dict(total_paise=amount, orders=[
+                dict(items=g, final_paise=quotes[g][0], coupon=quotes[g][1]) for g in groups])
+    require(1 in best, 'Missing single-cart baseline')
+    winner = min(best, key=lambda n: (best[n]['total_paise'], n))
+    return dict(best_by_count=best, cheapest_validated_count=winner,
+                savings_paise=best[1]['total_paise'] - best[winner]['total_paise'])
 
-def pick(best, gap):
-    return min(best,key=lambda n:(best[n][0]+gap*(n-1),n))
+
+def read(path):
+    return Path(path).read_text(encoding='utf-8-sig')
+
 
 def main():
-    cli = argparse.ArgumentParser()
-    cli.add_argument('items',nargs='*',choices=None)
-    cli.add_argument('--limit',type=int,choices=range(1,9),default=3)
-    cli.add_argument('--gap',default='15')
-    cli.add_argument('--reuse',action='store_true')
-    cli.add_argument('--price',action='append',default=[])
-    cli.add_argument('--quotes',type=Path)
-    cli.add_argument('--demo',action='store_true')
-    a = cli.parse_args()
-    if a.demo:
-        if a.items or a.price or a.quotes:
-            cli.error('Demo uses fixed historical inputs')
-        a.items = DEMO_ITEMS
-        a.quotes = Path(__file__).with_name('demo.json')
-    a.items = [canonical(k) for k in a.items]
-    if not 1 <= len(a.items) <= 8 or set(a.items)-MENU.keys():
-        cli.error('Supply 1 to 8 units, repeating keys as needed: '+', '.join(MENU))
-    prices = {k:money(v) for k,v in MENU.items() if v is not None}
-    for arg in a.price:
-        key, _, value = arg.partition('=')
-        key = canonical(key)
-        if key not in MENU:
-            cli.error('Unknown price key')
-        try:
-            prices[key] = money(value)
-        except (ValueError, ArithmeticError):
-            cli.error('Use --price key=amount with a valid rupee price')
-    if 'kshake' in a.items and not prices.get('kshake'):
-        cli.error('Tender coconut shake needs its current price. Use --price kshake=AMOUNT')
-    plans = splits(a.items,a.limit)
-    print('Distinct splits:',len(plans),'| estimates in INR')
-    for n in range(1,min(len(a.items),a.limit)+1):
-        cost,plan = min((estimate(p,prices,a.reuse),p) for p in plans if len(p)==n)
-        print(n, f'{cost/100:.2f}', ' / '.join('+'.join(g) for g in plan))
-    if a.quotes:
-        data = json.loads(a.quotes.read_text(encoding='utf-8-sig'))
-        data = normalize_quotes(data)
-        best = compare(plans,data,a.reuse)
-        print('Historical demo' if a.demo else 'Provided quotes only')
-        for n,(cost,keys) in sorted(best.items()):
-            print(n,f'{cost/100:.2f}', ' / '.join(f'{k} {data[k]}' for k in keys))
-        if best:
-            print('Cheapest order count:',pick(best,0),'| Recommended:',pick(best,money(a.gap)))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('items', nargs='*')
+    parser.add_argument('--limit', type=int, choices=range(1, 9), default=3)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--menu', action='store_true')
+    mode.add_argument('--quotes', action='store_true')
+    args = parser.parse_args()
+    try:
+        if args.menu or args.quotes:
+            require(not args.items, 'Specify items only when starting')
+            session = json.loads(read(SESSION))
+            if args.menu:
+                result = plan(session, json.loads(read('menu.local.json')))
+            else:
+                result = compare(session, json.loads(read('quotes.local.json')))
         else:
-            print('No fully quoted arrangement.')
+            result = start(args.items, args.limit)
+            print('Awaiting live menu via /zomato-optimizer. No prices calculated.')
+        if not args.quotes:
+            SESSION.write_text(json.dumps(result), encoding='utf-8')
+        print(json.dumps(result, indent=2))
+    except (KeyError, TypeError, AttributeError, InvalidOperation, ValueError, OSError) as exc:
+        parser.error(f'Live validation stopped: {exc}')
+
+
 if __name__ == '__main__':
     main()

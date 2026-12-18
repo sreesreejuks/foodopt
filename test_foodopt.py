@@ -1,41 +1,60 @@
 import unittest
+from collections import Counter
 import foodopt as f
 
-class TestFood(unittest.TestCase):
-    def test_counts(self):
-        items=f.DEMO_ITEMS
-        self.assertEqual([len(f.splits(items,n)) for n in (3,6)],[122,203])
-        self.assertEqual(len(f.splits(['ghee']*3,3)),3)
 
-    def test_quotes(self):
-        q=f.json.loads(f.Path('demo.json').read_text())
-        best=f.compare(f.splits(f.DEMO_ITEMS,6),q)
-        self.assertEqual([best[i][0] for i in (1,2,3)],[58251,46921,46486])
-        self.assertEqual((f.pick(best,1500),f.pick(best,0)),(2,3))
+class LiveTests(unittest.TestCase):
+    def setUp(self):
+        self.s = f.start(['masala', 'kshake'], 3)
+        self.menu = dict(run=self.s['run'], items={
+            k: dict(item_id=k, price=p, in_stock=True)
+            for k, p in [('masala', 115), ('kshake', 150)]})
+        self.session = f.plan(self.s, self.menu)
+        self.response = dict(run=self.s['run'], quotes=[])
+        for group in self.session['carts']:
+            amount = {'kshake+masala': 177.78, 'masala': 87.65, 'kshake': 104.40}
+            key = '+'.join(group)
+            self.response['quotes'].append(dict(success=True, cart=dict(
+                cart_id=key, promo_code=key, final_amount=amount[key],
+                items=[dict(item_id=k, quantity=q, in_stock=True)
+                       for k, q in Counter(group).items()])))
 
-    def test_reuse(self):
-        plans=f.splits(['masala']*2,2)
-        q={'masala':[80,'X']}
-        self.assertFalse(f.compare(plans,q))
-        self.assertEqual(f.compare(plans,q,True)[2][0],16000)
+    def test_current_total_and_small_saving(self):
+        result = f.compare(self.session, self.response)
+        self.assertEqual(result['savings_paise'], 0)
+        self.assertEqual(result['best_by_count'][1]['total_paise'], 17778)
+        self.response['quotes'][0]['cart']['final_amount'] = 192.06
+        self.assertEqual(f.compare(self.session, self.response)['savings_paise'], 1)
+        for q in self.response['quotes']:
+            q['cart']['promo_code'] = 'SAME'
+        self.assertEqual(f.compare(self.session, self.response)['cheapest_validated_count'], 1)
 
-    def test_aliases(self):
-        self.assertEqual(f.normalize_quotes({'shake+single':[100,None]}),
-                         {'poori1+vshake':[100,None]})
+    def test_menu_required(self):
+        for value in (0, None):
+            self.menu['items']['masala']['price'] = value
+            with self.assertRaises((ValueError, f.InvalidOperation)):
+                f.plan(self.s, self.menu)
+        self.menu['items']['masala'].update(price=100, in_stock=False)
+        with self.assertRaises(ValueError):
+            f.plan(self.s, self.menu)
 
-    def test_shakes(self):
-        import subprocess, sys
-        def run(*args):
-            return subprocess.run([sys.executable, 'foodopt.py', *args],
-                                  capture_output=True, text=True)
-        self.assertEqual(f.MENU['kshake'], 150)
-        default = run('kshake')
-        self.assertEqual(default.returncode, 0)
-        self.assertEqual(default.stdout, run('kshake','--price','kshake=150').stdout)
-        self.assertNotEqual(default.stdout, run('kshake','--price','kshake=160').stdout)
-        self.assertEqual(run('kshake','--price','kshake=0').returncode, 2)
-        result = run('kshake','vshake','--price','kshake=150')
-        self.assertEqual(result.returncode, 0)
-        self.assertIn('kshake+vshake', result.stdout)
-        self.assertEqual(run('single','shake','--price','shake=140').stdout,
-                         run('poori1','vshake','--price','vshake=140').stdout)
+    def test_incomplete_or_stale(self):
+        for field, value in [('run','old'), ('quotes',self.response['quotes'][:1])]:
+            with self.assertRaises(ValueError):
+                f.compare(self.session, dict(self.response, **{field:value}))
+        self.session['started'] -= 601
+        with self.assertRaises(ValueError):
+            f.compare(self.session, self.response)
+
+    def test_quantity_mismatch(self):
+        self.response['quotes'][0]['cart']['items'][0]['quantity'] = 2
+        with self.assertRaises(ValueError):
+            f.compare(self.session, self.response)
+
+    def test_shortlist_responds_to_prices(self):
+        plans = f.splits(f.KEYS[:6], 3)
+        prices = dict.fromkeys(f.KEYS, 100)
+        a = f.shortlist(plans, prices)
+        self.assertLessEqual(len(a), 6)
+        prices['poori1'] = 800
+        self.assertNotEqual(a, f.shortlist(plans, prices))
