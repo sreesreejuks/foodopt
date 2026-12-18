@@ -4,7 +4,26 @@ from decimal import Decimal
 from pathlib import Path
 import json
 
-MENU = dict(single=39, masala=115, roast=145, shake=135, ghee=155, poori3=115, plain=110)
+MENU = dict(poori1=39, poori3=115, masala=115, ghee=155, roast=145,
+            plain=110, vshake=135, kshake=150)
+ALIASES = {'single': 'poori1', 'shake': 'vshake'}
+DEMO_ITEMS = ['poori1', 'masala', 'roast', 'vshake', 'ghee', 'poori3']
+
+
+def canonical(key):
+    return ALIASES.get(key, key)
+
+
+def normalize_quotes(data):
+    result = {}
+    for basket, quote in data.items():
+        key = '+'.join(sorted(canonical(k) for k in basket.split('+')))
+        if key in result and result[key] != quote:
+            raise ValueError(f'Conflicting quotes for {key}')
+        result[key] = quote
+    return result
+
+
 TIERS = [(99,60),(149,80),(199,120),(249,130),(299,140),(399,180)]
 
 def money(value):
@@ -68,16 +87,23 @@ def main():
     if a.demo:
         if a.items or a.price or a.quotes:
             cli.error('Demo uses fixed historical inputs')
-        a.items = list(MENU)[:6]
+        a.items = DEMO_ITEMS
         a.quotes = Path(__file__).with_name('demo.json')
+    a.items = [canonical(k) for k in a.items]
     if not 1 <= len(a.items) <= 8 or set(a.items)-MENU.keys():
         cli.error('Supply 1 to 8 units, repeating keys as needed: '+', '.join(MENU))
-    prices = {k:money(v) for k,v in MENU.items()}
+    prices = {k:money(v) for k,v in MENU.items() if v is not None}
     for arg in a.price:
-        key, value = arg.split('=')
+        key, _, value = arg.partition('=')
+        key = canonical(key)
         if key not in MENU:
             cli.error('Unknown price key')
-        prices[key] = money(value)
+        try:
+            prices[key] = money(value)
+        except (ValueError, ArithmeticError):
+            cli.error('Use --price key=amount with a valid rupee price')
+    if 'kshake' in a.items and not prices.get('kshake'):
+        cli.error('Tender coconut shake needs its current price. Use --price kshake=AMOUNT')
     plans = splits(a.items,a.limit)
     print('Distinct splits:',len(plans),'| estimates in INR')
     for n in range(1,min(len(a.items),a.limit)+1):
@@ -85,6 +111,7 @@ def main():
         print(n, f'{cost/100:.2f}', ' / '.join('+'.join(g) for g in plan))
     if a.quotes:
         data = json.loads(a.quotes.read_text(encoding='utf-8-sig'))
+        data = normalize_quotes(data)
         best = compare(plans,data,a.reuse)
         print('Historical demo' if a.demo else 'Provided quotes only')
         for n,(cost,keys) in sorted(best.items()):

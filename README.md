@@ -25,20 +25,28 @@ If the shortcut is missing, open .github/prompts/zomato-optimizer.prompt.md and 
 ## Local examples
 
 ```powershell
-python foodopt.py masala masala shake poori3 --price shake=135
-python foodopt.py ghee single --limit 2
+python foodopt.py masala masala vshake poori3 --price vshake=135
+python foodopt.py ghee poori1 --limit 2
 python foodopt.py --demo --gap 0
 ```
 
 | Key | Menu item |
 |---|---|
-| single | Single Poori with Aloo Masala |
+| poori1 | Single Poori with Aloo Masala |
 | poori3 | Poori (3 Nos) with Aloo Masala |
 | masala | Masala Dosa |
 | ghee | Ghee Masala Dosa |
 | roast | Special Ghee Roast Dosa |
 | plain | Plain Dosa |
-| shake | Vanilla Shake |
+| vshake | Vanilla Shake |
+| kshake | Tender Coconut Shake |
+
+The old keys `single` and `shake` still work in commands, price overrides and quote files. Use `poori1` and `vshake` in new quotes. The offline default for `kshake` is ₹150, based on the 18 December 2026 menu. Live quotes use the current price. Override the default if the price changes.
+
+```powershell
+python foodopt.py poori1 kshake
+python foodopt.py poori1 kshake --price kshake=160
+```
 
 Repeat keys for quantities, up to eight menu units. Prices and six historical flat coupon tiers are in foodopt.py. Estimates assume all items qualify, ₹27.50 fees per order and rough tax of ₹0.78 plus 4.066% of subtotal fitted to two bills. No automatic item discounts are predicted. Higher tiers can change. Only one candidate per order count is shortlisted, including when estimates tie.
 
