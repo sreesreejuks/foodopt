@@ -1,25 +1,51 @@
-# FoodOpt
+# Foodopt · Aariyaas Grand, Kottayam
 
-Compare the cost of buying the same meal in one or several orders. Python 3.9+ runs the calculator offline without dependencies. All examples use fictional prices.
+Extract the ZIP and open the folder containing this file in VS Code. Use Python 3.9+ with no third-party packages. On Windows substitute py for python if needed.
 
-## Quick start
-
-Open this folder in VS Code. Run these commands in the terminal.
+Run the offline replay in the terminal.
 
 ```powershell
+python foodopt.py --demo
 python foodopt.py --demo --limit 6
-python foodopt.py soup soup rice --price soup=85
 python -m unittest -v
 ```
 
-The demo estimates 203 splits and compares three completely quoted plans. The cheapest is ₹390 across three orders. With a ₹15 convenience allowance per additional delivery, two at ₹395 are recommended. Use --gap 0 to select purely by cost.
+The first demo checks 122 arrangements with up to three deliveries. The second checks all 203. Five historical basket quotes from 18 December 2026 cover three complete arrangements. Prices can change.
 
-## Copilot workflow
+## Daily use
 
-With a connected Zomato MCP client, type /zomato-optimizer followed by the restaurant and items. Specify quantities and variants. Add “offline only” to skip live requests. Review the prompt under .github/prompts before use. Live quotes can overwrite a cart. Verify the final price manually before any purchase. This project has no checkout or payment code.
+With your existing Zomato MCP connection in Copilot Agent chat, type the following.
 
-## Inputs and assumptions
+```text
+/zomato-optimizer 2 Masala Dosas, 1 Vanilla Shake, 1 Poori (3 Nos)
+```
 
-Repeat a key for quantity, up to eight units. The sample keys are tea, soup, salad, juice, rice, wrap and fruit. Use --price key=amount to override each price. Keep personal mappings and offers local. TIERS in foodopt.py holds example (minimum, flat discount) pairs in rupees. Estimates assume ₹15 charges plus 5% of subtotal per order and all items eligible. Actual fees and offers may differ.
+If the shortcut is missing, open .github/prompts/zomato-optimizer.prompt.md and run it in Copilot with your meal. Add “offline only” to avoid live requests. Live testing can replace the current cart. Check each final price in the app before buying. Python never contacts Zomato.
 
-Default --limit 3 evaluates up to three orders. Only one candidate per order count is shortlisted. Live validation can miss a better split. Use --quotes quotes.local.json for a fresh mapping of alphabetically sorted keys joined by + to [final amount in rupees, coupon code or null]. See demo.json for the format. Only fully quoted plans qualify. Repeated coupon codes are excluded unless --reuse is supplied. Separate quotes may change after redemption. Never commit private data.
+## Local examples
+
+```powershell
+python foodopt.py masala masala shake poori3 --price shake=135
+python foodopt.py ghee single --limit 2
+python foodopt.py --demo --gap 0
+```
+
+| Key | Menu item |
+|---|---|
+| single | Single Poori with Aloo Masala |
+| poori3 | Poori (3 Nos) with Aloo Masala |
+| masala | Masala Dosa |
+| ghee | Ghee Masala Dosa |
+| roast | Special Ghee Roast Dosa |
+| plain | Plain Dosa |
+| shake | Vanilla Shake |
+
+Repeat keys for quantities, up to eight menu units. Prices and six historical flat coupon tiers are in foodopt.py. Estimates assume all items qualify, ₹27.50 fees per order and rough tax of ₹0.78 plus 4.066% of subtotal fitted to two bills. No automatic item discounts are predicted. Higher tiers can change. Only one candidate per order count is shortlisted, including when estimates tie.
+
+For --quotes quotes.local.json use an object mapping each alphabetically sorted basket key to [final rupees, coupon code or null]. Example below.
+
+```json
+{"masala+masala":[155.20,"EXAMPLE"],"masala":[85.10,null]}
+```
+
+Use fresh prices for each session. The script sums only complete quoted arrangements and excludes repeated coupon codes unless --reuse is supplied. It assumes repeatable fees for identical baskets. The practical choice minimises payable plus a configurable ₹15 inconvenience allowance per extra delivery. This allowance never changes the printed bill. Use --gap 0 for minimum cost alone. Quotes from separate carts may change after redemption.

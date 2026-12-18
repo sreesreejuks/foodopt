@@ -10,11 +10,11 @@ class TestFood(unittest.TestCase):
     def test_quotes(self):
         q=f.json.loads(f.Path('demo.json').read_text())
         best=f.compare(f.splits(list(f.MENU)[:6],6),q)
-        self.assertEqual([best[i][0] for i in (1,2,3)],[42000,39500,39000])
+        self.assertEqual([best[i][0] for i in (1,2,3)],[58251,46921,46486])
         self.assertEqual((f.pick(best,1500),f.pick(best,0)),(2,3))
 
     def test_reuse(self):
-        plans=f.splits(['soup']*2,2)
-        q={'soup':[80,'X']}
+        plans=f.splits(['masala']*2,2)
+        q={'masala':[80,'X']}
         self.assertFalse(f.compare(plans,q))
         self.assertEqual(f.compare(plans,q,True)[2][0],16000)
