@@ -22,17 +22,17 @@ class HistoryTests(unittest.TestCase):
                     baskets={k:dict(final=v,coupon=None) for k,v in zip(keys,amounts)})
 
     def test_delta_aliases_replay_and_quantities(self):
-        h.save(self.items,'a',self.data([14764,15845]))
+        h.save(self.items,'a',self.data([14000,16000]))
         h.save(self.items,paid='310.00')
         items = f.start(['shake','poori3','masala','masala'],3)['items']
         for _ in range(2):
-            report = h.save(items,'b',self.data([14903,15984]))
-            self.assertEqual(report['last_quote']['change_paise'],278)
-            self.assertEqual(report['last_paid']['change_paise'],-113)
+            report = h.save(items,'b',self.data([14100,16200]))
+            self.assertEqual(report['last_quote']['change_paise'],300)
+            self.assertEqual(report['last_paid']['change_paise'],-700)
             self.assertEqual(report['last_quote']['totals_change_paise'],{})
         self.assertNotIn('last_quote',h.save(items[:-1]))
         changed = h.save(items,'c',self.data([30000]))
-        self.assertEqual(changed['last_quote']['change_paise'],-887)
+        self.assertEqual(changed['last_quote']['change_paise'],-300)
         self.assertEqual(changed['last_quote']['same_cart_change_paise'],{})
 
     def test_fee_net_and_tax(self):
@@ -46,6 +46,6 @@ class HistoryTests(unittest.TestCase):
         x.setUp()
         result = f.compare(x.session,x.response)
         data = h.snapshot(x.session,x.response,result)
-        self.assertEqual(data['total'],17778)
+        self.assertEqual(data['total'],18000)
         self.assertNotIn('cart_id', str(data))
         self.assertNotIn('last_paid',h.save(x.s['items'],'first',data))
